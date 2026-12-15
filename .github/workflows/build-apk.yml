@@ -1,18 +1,20 @@
 
-name: Build CleanYourTV Launcher APK
+name: Build CleanHomeTV Launcher APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+    paths:
+      - "CleanHomeTV-AndroidProject.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build Android TV Launcher
     runs-on: ubuntu-latest
 
     steps:
@@ -30,26 +32,33 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
 
-      - name: Check project files
+      - name: Extract Android project
         run: |
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
-          test -f gradlew
-          chmod +x gradlew
+          test -f CleanHomeTV-AndroidProject.zip
+          mkdir project
+          unzip -q CleanHomeTV-AndroidProject.zip -d project
+          test -f project/settings.gradle.kts
+          test -f project/app/build.gradle.kts
 
-      - name: Build and test APK
-        run: |
-          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+      - name: Run unit tests
+        working-directory: project
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CleanYourTV-Launcher-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: CleanHomeTV-Launcher-APK
+          path: project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
